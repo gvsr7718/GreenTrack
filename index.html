@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GreenTrack — Sustainable Lifestyle Advisor</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+    <style>
+        body {
+            background: #f6fff6;
+            font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+        }
+
+        .app {
+            max-width: 980px;
+            margin: 36px auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, .08);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(90deg, #0f8a4a, #2db67a);
+            color: white;
+            padding: 18px 24px;
+        }
+
+        .container-grid {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 1rem;
+            padding: 18px;
+        }
+
+        .chat-window {
+            height: 520px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #e6f0ea;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .messages {
+            flex: 1;
+            padding: 12px;
+            overflow: auto;
+            background: linear-gradient(180deg, #ffffff, #f3fff6);
+            scroll-behavior: smooth;
+        }
+
+        .msg {
+            margin-bottom: 10px;
+            max-width: 85%;
+            padding: 10px 12px;
+            border-radius: 12px;
+            line-height: 1.3;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .msg.user {
+            align-self: flex-end;
+            background: #e6ffe8;
+            border: 1px solid #c8f3cf;
+        }
+
+        .msg.bot {
+            align-self: flex-start;
+            background: #fff;
+            border: 1px solid #e6f0ea;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .input-area {
+            padding: 10px;
+            border-top: 1px solid #eef7f0;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            background: #fbfffb;
+        }
+
+        .tips {
+            padding: 12px;
+            font-size: 14px;
+            color: #224422;
+        }
+
+        .stat {
+            padding: 12px;
+            border-radius: 8px;
+            background: #f3fff6;
+            margin-bottom: 12px;
+            border: 1px solid #e8f8ea;
+        }
+
+        footer {
+            padding: 12px;
+            text-align: center;
+            color: #666;
+            font-size: 13px;
+        }
+
+        .small-muted {
+            font-size: 12px;
+            color: #3b6f4a;
+            opacity: .9;
+        }
+
+        .btn-send {
+            min-width: 90px;
+        }
+
+        /* typing animation */
+        .typing {
+            font-style: italic;
+            color: #4a4a4a;
+            opacity: 0.8;
+        }
+
+        .dots::after {
+            content: '';
+            animation: dots 1.5s steps(3, end) infinite;
+        }
+
+        @keyframes dots {
+
+            0%,
+            20% {
+                content: '';
+            }
+
+            40% {
+                content: '.';
+            }
+
+            60% {
+                content: '..';
+            }
+
+            80%,
+            100% {
+                content: '...';
+            }
+        }
+
+        /* suggestion buttons */
+        .suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 10px;
+            border-top: 1px solid #e6f0ea;
+            background: #f8fff8;
+            justify-content: center;
+        }
+
+        .suggestion-btn {
+            background: #bdf0c1;
+            border: none;
+            border-radius: 20px;
+            padding: 6px 14px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .suggestion-btn:hover {
+            background: #9fe6a3;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Modal for Detailed Breakdown -->
+    <div class="modal fade" id="breakdownModal" tabindex="-1" aria-labelledby="breakdownLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius:12px;">
+                <div class="modal-header" style="background:#e7f8ed;">
+                    <h5 class="modal-title" id="breakdownLabel">🌿 Daily CO₂ Breakdown</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="breakdownBody" style="font-size:15px; color:#2a583a;">
+                    <!-- filled dynamically by JS -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-success" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="app">
+        <div class="header d-flex align-items-center justify-content-between">
+            <div>
+                <h3 style="margin:0">Green Tracker 🌿</h3>
+                <div style="opacity:.95">Chat to log activities — see your estimated CO₂ and quick tips.</div>
+            </div>
+        </div>
+
+        <div class="container-grid">
+            <!-- Left side -->
+            <div>
+                <div class="chat-window">
+                    <div class="messages" id="messages">
+                        <div class="msg bot">Hi — I'm GreenTrack. Tell me what you did (e.g., "I drove 10 km", "I ate
+                            beef", "AC for 2 hours").</div>
+                    </div>
+
+                    <div class="input-area">
+                        <input id="userInput" class="form-control"
+                            placeholder="Type a message... e.g. 'I drove 10 km by car'">
+                        <button id="sendBtn" class="btn btn-success btn-send">Send</button>
+                    </div>
+
+                    <!-- Suggestion buttons -->
+                    <div class="suggestions">
+                        <button class="suggestion-btn" onclick="quickSend('I drove 5 km by car')">🚗 Car 5 km</button>
+                        <button class="suggestion-btn" onclick="quickSend('I ate chicken')">🍗 Ate chicken</button>
+                        <button class="suggestion-btn" onclick="quickSend('Used AC for 2 hours')">❄️ Used AC</button>
+                        <button class="suggestion-btn" onclick="quickSend('Show total')">🔁 Show total</button>
+                        <button class="suggestion-btn" onclick="quickSend('Reset')">🧹 Reset</button>
+                    </div>
+                </div>
+
+                <div style="display:flex; gap:12px; margin-top:12px; align-items:flex-start;">
+                    <div class="stat flex-grow-1">
+                        <div style="font-size:13px; color:#1f7a45">Today's estimated emissions</div>
+                        <div id="totalKg" style="font-size:28px; font-weight:700; margin-top:6px;">0.0 kg CO₂</div>
+                        <button class="btn btn-outline-success btn-sm mt-2" onclick="showBreakdownModal()">
+                            View Detailed Breakdown
+                        </button>
+
+                        <div id="notes" class="small-muted" style="margin-top:6px;">Logged entries: 0</div>
+                    </div>
+
+                    <div style="width:220px;">
+                        <canvas id="breakdownChart" width="220" height="220"></canvas>
+                    </div>
+                </div>
+
+                <div class="tips" id="tipsBox" style="margin-top:12px; border-radius:8px; border:1px solid #e6f7ee;">
+                    <strong>Quick tips</strong>
+                    <ul id="tipsList" style="margin:8px 0 0 18px; padding:0;">
+                        <li>Use public transport or cycle for short trips.</li>
+                        <li>Try plant-based meals twice a week.</li>
+                        <li>Reduce AC runtime by 1 hour where possible.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Right side info -->
+            <div>
+                <div style="padding:12px; border-radius:8px; border:1px solid #e6f0ea; background:#fbfff9;">
+                    <h5 style="margin-top:0">How it calculates</h5>
+                    <p style="font-size:14px; color:#2a583a">
+                        GreenTrack uses approximate CO₂ factors for transport, food, and energy.
+                    </p>
+                    <ul style="font-size:13px; color:#2a583a; padding-left:18px;">
+                        <li><b>Car:</b> 0.21 kg/km</li>
+                        <li><b>Bus:</b> 0.10 kg/km</li>
+                        <li><b>Beef meal:</b> 5 kg</li>
+                        <li><b>Chicken meal:</b> 1.5 kg</li>
+                        <li><b>AC:</b> 0.7 kg/hour</li>
+                    </ul>
+
+                    <hr>
+                    <h6>IBM Watson Assistant</h6>
+                    <p style="font-size:13px; color:#2a583a">
+                        You can later embed your Watson chatbot snippet here. It can work with the same calculator
+                        logic.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <footer>Made with ♻️ • GreenTrack demo</footer>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const carbonData = {
+            transport: { car_per_km: 0.21, bus_per_km: 0.10, bike_per_km: 0.0 },
+            food: { beef_meal: 5.0, chicken_meal: 1.5, vegetarian_meal: 0.5 },
+            energy: { ac_per_hour: 0.7, bulb_per_hour: 0.06 }
+        };
+
+        let entries = [];
+        let totals = { transport: 0, food: 0, energy: 0 };
+
+        const ctx = document.getElementById('breakdownChart').getContext('2d');
+        const breakdownChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Transport', 'Food', 'Energy'],
+                datasets: [{ data: [0, 0, 0] }]
+            },
+            options: { plugins: { legend: { position: 'bottom' } }, maintainAspectRatio: true }
+        });
+
+        const messagesEl = document.getElementById('messages');
+        function appendMsg(text, who = 'bot') {
+            const d = document.createElement('div');
+            d.className = 'msg ' + (who === 'user' ? 'user' : 'bot');
+            d.innerHTML = text;
+            messagesEl.appendChild(d);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function parseMessage(text) {
+            const s = text.toLowerCase();
+            const kmMatch = s.match(/(\d+(\.\d+)?)\s*(km|kilometer|kilometre|kilometers)/);
+            if (kmMatch) {
+                const value = parseFloat(kmMatch[1]);
+                if (s.includes('car') || s.includes('drive')) {
+                    const kg = round(value * carbonData.transport.car_per_km);
+                    return { category: 'transport', sub: 'car', amount: value, kg, formula: `${value} × ${carbonData.transport.car_per_km} = ${kg}` };
+                }
+                if (s.includes('bus')) {
+                    const kg = round(value * carbonData.transport.bus_per_km);
+                    return { category: 'transport', sub: 'bus', amount: value, kg, formula: `${value} × ${carbonData.transport.bus_per_km} = ${kg}` };
+                }
+                const kg = round(value * carbonData.transport.car_per_km);
+                return { category: 'transport', sub: 'car', amount: value, kg, formula: `${value} × ${carbonData.transport.car_per_km} = ${kg}` };
+            }
+            const hourMatch = s.match(/(\d+(\.\d+)?)\s*(h|hr|hour|hours)/);
+            if (s.includes('ac')) {
+                const val = hourMatch ? parseFloat(hourMatch[1]) : 1;
+                const kg = round(val * carbonData.energy.ac_per_hour);
+                return { category: 'energy', sub: 'ac', amount: val, kg, formula: `${val} × ${carbonData.energy.ac_per_hour} = ${kg}` };
+            }
+            if (s.includes('beef')) {
+                const kg = carbonData.food.beef_meal;
+                return { category: 'food', sub: 'beef', amount: 1, kg, formula: `1 × ${carbonData.food.beef_meal} = ${kg}` };
+            }
+            if (s.includes('chicken')) {
+                const kg = carbonData.food.chicken_meal;
+                return { category: 'food', sub: 'chicken', amount: 1, kg, formula: `1 × ${carbonData.food.chicken_meal} = ${kg}` };
+            }
+            if (s.includes('veg')) {
+                const kg = carbonData.food.vegetarian_meal;
+                return { category: 'food', sub: 'vegetarian', amount: 1, kg, formula: `1 × ${carbonData.food.vegetarian_meal} = ${kg}` };
+            }
+            if (s.includes('reset')) return { command: 'reset' };
+            if (s.includes('total')) return { command: 'show_total' };
+            return { unknown: true };
+        }
+
+        function round(v) { return Math.round(v * 100) / 100; }
+
+        function handleUser(text) {
+            appendMsg(text, 'user');
+            const parsed = parseMessage(text);
+            if (parsed.unknown) { appendMsg("Try: 'I drove 10 km', 'I ate beef', or 'AC for 2 hours'."); return; }
+            if (parsed.command === 'reset') { entries = []; totals = { transport: 0, food: 0, energy: 0 }; updateUI(); appendMsg("All entries cleared."); return; }
+            if (parsed.command === 'show_total') { showBreakdownModal(); return; }
+
+            entries.push(parsed);
+            totals[parsed.category] += parsed.kg;
+            let reply = `Logged ${parsed.amount} ${parsed.sub} — estimated <b>${parsed.kg} kg CO₂</b><br><small>(${parsed.formula})</small>`;
+            if (parsed.category === 'food' && parsed.sub === 'beef') reply += "<br>🥗 Tip: Try plant-based alternatives.";
+            if (parsed.category === 'transport' && parsed.sub === 'car') reply += "<br>🚌 Tip: Use carpool or public transport.";
+
+            appendMsg(reply);
+            updateUI();
+        }
+
+        function getTotal() { return round(totals.transport + totals.food + totals.energy); }
+
+        function updateUI() {
+            document.getElementById('totalKg').innerText = getTotal().toFixed(2) + " kg CO₂";
+            document.getElementById('notes').innerText = `Logged entries: ${entries.length}`;
+            breakdownChart.data.datasets[0].data = [round(totals.transport), round(totals.food), round(totals.energy)];
+            breakdownChart.update();
+
+            const tipsList = document.getElementById('tipsList');
+            tipsList.innerHTML = "";
+            tipsList.appendChild(createLi("Use public transport or cycle for short trips."));
+            if (totals.food > 2) tipsList.appendChild(createLi("Try reducing red-meat meals once a week."));
+            if (getTotal() > 10) tipsList.appendChild(createLi("Your footprint is high — try a no-drive day tomorrow!"));
+            tipsList.appendChild(createLi("Turn off AC/lights when not needed."));
+        }
+
+        function createLi(text) { const li = document.createElement('li'); li.innerText = text; return li; }
+
+        function showBreakdownModal() {
+            const total = getTotal();
+            const body = document.getElementById('breakdownBody');
+            body.innerHTML = `
+    🚗 Transport: <b>${round(totals.transport)}</b> kg CO₂<br>
+    🍔 Food: <b>${round(totals.food)}</b> kg CO₂<br>
+    ⚡ Energy: <b>${round(totals.energy)}</b> kg CO₂<br>
+    <hr>
+    🌍 <b>Total: ${total} kg CO₂</b>
+  `;
+            const modal = new bootstrap.Modal(document.getElementById('breakdownModal'));
+            modal.show();
+        }
+        function quickSend(text) {
+            handleUser(text);
+        }
+
+        document.getElementById('sendBtn').addEventListener('click', () => {
+            const val = document.getElementById('userInput').value.trim();
+            if (!val) return;
+            document.getElementById('userInput').value = '';
+            handleUser(val);
+        });
+        document.getElementById('userInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); document.getElementById('sendBtn').click(); }
+        });
+        updateUI();
+    </script>
+
+
+</body>
+
+</html>
